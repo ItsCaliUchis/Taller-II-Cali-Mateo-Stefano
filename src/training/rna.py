@@ -214,7 +214,7 @@ def _artifact_paths(rep, limit, *, scale=False, phase="baseline"):
     suffix = f"_limit_{limit}" if limit is not None else ""
     suffix += f"_{phase}_{'scaled' if scale else 'unscaled'}"
     report_dir = config.rna_report_dir(rep)
-    result_dir = config.RNA_RESULTS
+    result_dir = config.RNA_MODELS
     return {
         "report": report_dir / f"rna_{rep}_report{suffix}.csv",
         "confusion_csv": report_dir / f"rna_{rep}_confusion{suffix}.csv",
@@ -222,6 +222,7 @@ def _artifact_paths(rep, limit, *, scale=False, phase="baseline"):
         "history_csv": report_dir / f"rna_{rep}_history{suffix}.csv",
         "curves_png": report_dir / f"rna_{rep}_curves{suffix}.png",
         "model": result_dir / f"rna_{rep}_best_model{suffix}.pt",
+        "scaler": result_dir / f"rna_{rep}_scaler{suffix}.joblib",
         "metadata": result_dir / f"rna_{rep}_metadata{suffix}.json",
         "complete": result_dir / f"rna_{rep}_complete{suffix}.json",
     }
@@ -384,31 +385,31 @@ def _fit_representation(
     if not issparse(features):
         features = np.asarray(features, dtype=np.float32)
     labels = np.asarray(labels, dtype=np.int64)
-    scaler = StandardScaler(with_mean=False).fit(features[train_indices]) if scale else None
+    feature_scaler = StandardScaler(with_mean=False).fit(features[train_indices]) if scale else None
     features_tensor = features
     train_loader = _make_loader(
         features_tensor, labels, train_indices,
         batch_size=args.batch_size, shuffle=True, device=device,
         generator=generator, num_workers=args.num_workers,
-        scaler=scaler,
+        scaler=feature_scaler,
     )
     train_eval_loader = _make_loader(
         features_tensor, labels, train_indices,
         batch_size=args.batch_size, shuffle=False, device=device,
         generator=generator, num_workers=args.num_workers,
-        scaler=scaler,
+        scaler=feature_scaler,
     )
     val_loader = _make_loader(
         features_tensor, labels, val_indices,
         batch_size=args.batch_size, shuffle=False, device=device,
         generator=generator, num_workers=args.num_workers,
-        scaler=scaler,
+        scaler=feature_scaler,
     )
     test_loader = _make_loader(
         features_tensor, labels, test_indices,
         batch_size=args.batch_size, shuffle=False, device=device,
         generator=generator, num_workers=args.num_workers,
-        scaler=scaler,
+        scaler=feature_scaler,
     )
 
     model = SentimentMLP(features.shape[1], args.hidden_dims, args.dropout).to(device)
@@ -588,6 +589,9 @@ def _fit_representation(
         "test_accuracy": accuracy_score(y_test, y_pred),
         "best_model": str(output_paths["model"]),
     }
+    if feature_scaler is not None:
+        import joblib
+        joblib.dump(feature_scaler, output_paths["scaler"])
     _atomic_json(output_paths["metadata"], metadata)
     _atomic_json(output_paths["complete"], {
         "version": 1,

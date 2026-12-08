@@ -117,6 +117,22 @@ def main():
 
     df_b_sgd.to_csv(config.df_b_sgd)
 
+    # Persistir modelos finales para que el motor pueda inferir sobre reseñas nuevas.
+    from sklearn.base import clone
+
+    representaciones = {
+        "bow": X_bow,
+        "tf_idf_bigram": X_bigram,
+        "tf_idf_monogram": X_monogram,
+        "fasttext": X_ft,
+    }
+    for nombre, matriz in representaciones.items():
+        modelo_base = clone(clf).fit(matriz, y)
+        modelo_escalado = clone(clf_balanceado).fit(matriz, y)
+        for carpeta, modelo_final in ((config.sgd_nbalanced, modelo_base), (config.sgd_balanced, modelo_escalado)):
+            carpeta.mkdir(parents=True, exist_ok=True)
+            joblib.dump(modelo_final, carpeta / f"SGD_{nombre}.pkl")
+
 
     if not args.no_plots:
         from .graphics import graficar_curvas_aprendizaje, graficar_matrices_confusion

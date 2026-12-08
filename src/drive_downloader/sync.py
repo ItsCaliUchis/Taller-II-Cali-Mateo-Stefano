@@ -242,7 +242,7 @@ def create_rna_bundle(output_path=config.RNA_DRIVE_BUNDLE):
     """Empaqueta modelos RNA completos y sus reportes para el Drive plano."""
     output_path = Path(output_path)
     root = config.PROJECT_ROOT
-    results = config.RNA_RESULTS
+    results = config.RNA_MODELS
     reports = config.RNA_REPORTS
     representations = ("bow", "idf-bigram", "idf-monogram", "fasttext")
     phases = ("baseline", "optimized")
@@ -264,6 +264,8 @@ def create_rna_bundle(output_path=config.RNA_DRIVE_BUNDLE):
                     report_dir / f"{stem}_history_{phase}_{scale}.csv",
                     report_dir / f"{stem}_curves_{phase}_{scale}.png",
                 ))
+                if scale == "scaled":
+                    required.append(results / f"{stem}_scaler_{phase}_scaled.joblib")
     missing = [path for path in required if not path.is_file()]
     if missing:
         preview = ", ".join(str(path.relative_to(root)) for path in missing[:5])

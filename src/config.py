@@ -38,18 +38,11 @@ DRIVE_FOLDER_URL = f"https://drive.google.com/drive/folders/{DRIVE_FOLDER_ID}?us
 DRIVE_REMOTE_MANIFEST = DATA / "ListadoRemoto.json"
 DRIVE_DOWNLOAD_MANIFEST = DATA / "ListadoDescarga.json"
 MODELS = PROJECT_ROOT / "models"
+RNA_MODELS = MODELS / "rna"
 LINEAR_SVC_MODELS = MODELS / "linear_svc"
 SVM_MODELS = MODELS / "svm"
 RNA_DRIVE_BUNDLE = DATA / "rna_modelos_finales.zip"
 VECTORIZADORES = PROJECT_ROOT / "vectorizadores"
-
-"""
-En caso de no poder descargar los modelos de RNA, SVM, o SGD,
-1) descargar manualmente RNA Y SVM del drive 'data_taller2' y añadir al project root (no src)
-2) almacenar los modelos de SGD en la carpeta 'MODELS' descargando del drive 'data_taller2' dentro de sus carpetas correspondientes (con escalado y sin escalado)
-"""
-rna_modelos_finales = PROJECT_ROOT / "rna_modelos_finales" / "optimization_results" / "rna results"
-svm_models = PROJECT_ROOT / "svm-models" / "svm"
 
 
 DATA.mkdir(exist_ok=True)
@@ -189,12 +182,12 @@ sgd_nbalanced = models_sgd / "not_balanced"
 
 # MODELOS PARA MOTOR DE INFERENCIA
 
-rna_bow_baseline_unscaled = rna_modelos_finales / "rna_bow_best_model_baseline_unscaled.pt"
-rna_bow_opt_unscaled = rna_modelos_finales / "rna_bow_best_model_optimized_unscaled.pt"
-rna_tfidf_monogram = rna_modelos_finales / "rna_idf-monogram_best_model_optimized_unscaled.pt"
+rna_bow_baseline_unscaled = RNA_MODELS / "rna_bow_best_model_baseline_unscaled.pt"
+rna_bow_opt_unscaled = RNA_MODELS / "rna_bow_best_model_optimized_unscaled.pt"
+rna_tfidf_monogram = RNA_MODELS / "rna_idf-monogram_best_model_optimized_unscaled.pt"
 sgd_bow = sgd_balanced / "BOW.pkl"
 sgd_tfidf_monogram = sgd_balanced / "TF-IDF Monograma.pkl"
-svm_bow = svm_models / "bow" / "balanceado" / "model.joblib"
+svm_bow = SVM_MODELS / "bow" / "balanceado" / "model.joblib"
 
 for directory in (
     SGD_REPORTS,
@@ -204,6 +197,7 @@ for directory in (
     SVM_CHECKPOINTS,
     SVM_CACHE,
     LINEAR_SVC_MODELS,
+    RNA_MODELS,
     SVM_MODELS,
     sgd_balanced,
     sgd_nbalanced,

@@ -591,7 +591,7 @@ def main():
     # GUARDAR LOS MODELOS FINALES
     # =========================================================
 
-    ruta_modelos = Path(config.DATA) / "models"
+    ruta_modelos = Path(config.LINEAR_SVC_MODELS)
     ruta_modelos.mkdir(parents=True, exist_ok=True)
 
     # modelos finales sin escalado
