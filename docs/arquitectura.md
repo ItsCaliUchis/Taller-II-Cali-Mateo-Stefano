@@ -1,52 +1,94 @@
-# Arquitectura y datos
+# Arquitectura del sistema
 
-## Pipeline
+El repositorio implementa un pipeline de análisis de sentimiento y una aplicación de inferencia local. La aplicación es un **monolito**: Mallow, el catálogo de modelos y el motor de inferencia corren dentro del mismo proceso Python; no se despliegan como microservicios separados.
+
+## Vista general
 
 ```text
-API de reseñas → dataset_raw.csv → exploración/limpieza → dataset_clean.csv
-               → vectorización BoW, TF-IDF, FastText, BERT o ELMo
-               → evaluación SGD (BoW, TF-IDF y FastText)
+Fuentes/API
+   │
+   ▼
+Extracción → dataset_raw.csv → exploración y limpieza → dataset_clean.csv
+                                                │
+                                                ▼
+                          Embeddings BoW / TF-IDF / FastText / BERT / ELMo
+                                                │
+                                                ▼
+                          Entrenamiento y evaluación: SGD / RNA / SVM
+                                                │
+                          modelos/ + classification_reports/ + optimization_results/
+                                                │
+                                                ▼
+Reseña o CSV → Mallow → cola de trabajo → motor de inferencia → predicción + probabilidades
 ```
 
-## Paquetes
+`src/config.py` define las rutas a partir de la raíz del repositorio. La raíz se determina desde el propio módulo, `TALLER_PROJECT_ROOT` o el directorio actual. `src/commands.info.json` es el catálogo de comandos; `list_tools.py` lo sincroniza con los entrypoints de Poetry.
 
-- `src/extract/extractor.py`: descarga páginas de hasta 1000 reseñas.
-- `src/clean/exploratorio.py`: imprime esquema, primeras filas, nulos, idioma inferido del ID y consistencia entre etiquetas.
-- `src/clean/cleanup.py`: transforma `text` en `reviews`, normaliza espacios extremos/minúsculas y conserva `id`, `reviews`, `label` (y `Unnamed: 0` si estaba presente).
-- `src/preprocessing/`: vectorizadores BoW, TF-IDF por n-gramas, FastText, BERT y ELMo.
-- `src/training/sgd.py`: evaluación de clasificadores SGD y generación de reportes y gráficos.
-- `src/training/rna.py`: entrenamiento MLP por minibatches sobre BOW, TF-IDF y FastText; la primera capa aprovecha matrices dispersas y Optuna busca hiperparámetros con pruning.
-- `src/training/graphics.py`: funciones de visualización.
-- `src/training/pca_exploratorio.py`: experimento PCA; la carga de datos ocurre al invocar `main`, no al importar.
-- `src/utils.py`: limpieza lingüística, control de ejecución, carga de matrices y entrenamiento/evaluación compartidos.
-- `src/config.py`: rutas centrales y carga de JSON de negaciones/resultados.
-- `src/list_tools.py`: CRUD interactivo del catálogo CLI y sincronización de `pyproject.toml`.
+## ETL: extracción, exploración y limpieza
 
-## Archivos y formatos
+1. **Extracción** (`src/extract/extractor.py`) consulta la API por páginas de hasta 1000 reseñas y guarda `data/dataset_raw.csv`. `--size N` limita la descarga a N miles de filas; `--overwrite` y `--no-confirm` controlan la confirmación de reemplazo.
+2. **Exploración** (`src/clean/exploratorio.py`) inspecciona esquema, faltantes, idioma inferido del identificador y consistencia de etiquetas.
+3. **Limpieza** (`src/clean/cleanup.py`) normaliza reseñas, renombra `text` a `reviews` y produce `data/dataset_clean.csv` con los campos usados por etapas posteriores. Las etiquetas originales son 0–4; los entrenadores de sentimiento las agrupan como negativa (0–1), neutral (2) y positiva (3–4).
 
-| Archivo | Uso |
+Las rutas y nombres están centralizados en `config.py`. La descarga, limpieza y generación de embeddings no modifican un modelo ya entrenado.
+
+## Embeddings y representación
+
+Los comandos de `src/preprocessing/` leen `dataset_clean.csv`, aplican limpieza lingüística compartida (`utils.extractor_reviews`) y escriben matrices en `data/`:
+
+- **BoW** usa `CountVectorizer` y guarda una matriz dispersa y su vocabulario.
+- **TF-IDF** usa `TfidfVectorizer` para monogramas o bigramas; guarda matriz dispersa y vocabulario CSV.
+- **FastText** usa Gensim y combina vectores de palabras por reseña; también exporta vocabulario. El vectorizador serializado necesario en inferencia se conserva en `vectorizadores/ft_vect.pkl`.
+- **BERT** y **ELMo** generan representaciones contextuales densas y dependen de sus pesos preentrenados.
+
+Los vocabularios exportados usan `index` y `term`. `--limit N` procesa las primeras N reseñas y añade `_limit_N` a las salidas; esas matrices parciales no son intercambiables con matrices completas ni automáticamente compatibles con los modelos finales.
+
+## Entrenamiento y persistencia
+
+`src/training/` ofrece tres flujos expuestos en el catálogo activo:
+
+- **SGD** evalúa clasificadores sobre BoW, TF-IDF y FastText, genera reportes y curvas de aprendizaje. Su evaluación estándar reduce el coste de las curvas; `--full-evaluation` recupera la configuración más extensa.
+- **RNA** entrena un MLP por minibatches para BoW, monograma, bigrama y FastText. Compara baseline y configuración optimizada por Optuna, con y sin escalado. Aprovecha matrices dispersas y selección de características chi-cuadrado cuando exceden el umbral configurado. Guarda pesos `.pt`, escaladores `.joblib` y metadatos en `models/rna/`.
+- **SVM** entrena/evalúa pipelines LinearSVC con BoW, TF-IDF y FastText, balanceados y sin balancear. Guarda los estimadores en `models/svm/` y evaluación/metadatos asociados.
+
+El módulo `training.linear_svc` contiene otro flujo experimental que guarda en `models/linear_svc/`, pero actualmente no figura como comando activo en `list_tools`. Los modelos SGD se guardan en `models/sgd_opt/{balanced,not_balanced}/`.
+
+Los reportes se guardan bajo `classification_reports/`. `optimization_results/` contiene estudios de Optuna, checkpoints reanudables, cachés de selección de características y estado/logs del planificador; no es el destino de los modelos finales. Los modelos y vectorizadores son archivos locales ignorados por Git. El paquete local `modelos_entrenados.rar` se actualiza por separado y no se regenera automáticamente al entrenar.
+
+## Inferencia
+
+`src/motor/motor_de_inferencia.py` descubre artefactos compatibles en `models/` y los presenta con su representación, familia y variante. Para RNA exige el `.pt` y metadatos correspondientes; si el modelo es escalado también necesita su escalador. Para FastText exige el vectorizador `ft_vect.pkl`. Los artefactos incompletos no se ofrecen como selección válida.
+
+Al inferir, el motor:
+
+1. recupera o reconstruye el vectorizador compatible con la dimensión de entrada del modelo;
+2. transforma el texto con la limpieza compartida;
+3. carga el estimador o los pesos RNA la primera vez;
+4. calcula clase y probabilidades (o scores normalizados cuando el estimador no ofrece `predict_proba`).
+
+Los vectorizadores reconstruidos se guardan en `vectorizadores/inference_<representación>_<dimensión>.pkl`. Las cargas exitosas se mantienen en caché durante la vida del proceso. El registro rotativo es `logs/mallow.log` (5 MB por archivo y tres rotaciones), con eventos de cola, etapas, tiempos y excepciones.
+
+## Mallow y ejecución en segundo plano
+
+`src/frontend/` construye la interfaz Gradio y `src/frontend/mellow/` organiza contenido, páginas y lógica de interacción. Incluye inicio, inferencia individual, análisis CSV, estado de motores, feedback e historial de sesión.
+
+La interfaz y el motor están integrados en el mismo proceso. La carga de modelos, las inferencias individuales y los lotes se envían a un `ThreadPoolExecutor` compartido de un worker. Así la petición de Gradio puede continuar consultando el estado mientras se procesa el trabajo; las tareas se atienden de a una y las siguientes esperan en cola. La cola HTTP de Gradio admite hasta 16 eventos concurrentes, pero eso no significa que se ejecuten 16 inferencias a la vez.
+
+El lote lee el CSV completo en memoria, encuentra `text`, `review`, `reviews`, `review_text` o `content` (o usa la primera columna), omite textos vacíos y ejecuta cada fila secuencialmente por el mismo motor. Produce un CSV descargable con la predicción y las tres probabilidades. Por ello el tiempo y la memoria crecen con el tamaño del archivo.
+
+## Carpetas principales y estado de artefactos
+
+| Ruta | Contenido |
 |---|---|
-| `data/dataset_raw.csv` | Datos directos de la API |
-| `data/dataset_clean.csv` | Dataset preparado; `label` preserva los valores originales 0–4 |
-| `data/negaciones.json` | Palabras que se preservan al retirar stopwords inglesas |
-| `data/bow_vect.npz`, `data/idf_*.npz` | Matrices dispersas SciPy |
-| `data/fasttext_embeddings.npz` | Promedio de vectores de palabras por reseña, almacenado como CSR |
-| `data/bert_vect.npz`, `data/elmo_vect.npz` | NPZ comprimido con clave `embeddings` (matriz densa) |
-| `*_vocab.csv` | Columnas `index` y `term` del vocabulario asociado |
-| `classification_reports/sgd/` | Reportes CSV de SGD |
-| `classification_reports/rna/` | Reportes, matrices e historiales de RNA por representación |
-| `classification_reports/linear_svc/` | Reportes y gráficos de LinearSVC, separados por optimización |
-| `classification_reports/svm/` | Resumen de las búsquedas SVM |
-| `optimization_results/svm/` | Checkpoint reanudable de las búsquedas SVM |
-| `optimization_results/` | Planificador y cachés de entrenamiento |
-| `models/linear_svc/`, `models/svm/` | Modelos serializados y paquetes de inferencia |
+| `data/` | Datos raw/limpios, matrices `.npz`, vocabularios y manifiestos locales |
+| `vectorizadores/` | Vectorizadores serializados y caches de transformación de inferencia |
+| `models/rna/` | Pesos RNA, escaladores y metadatos |
+| `models/sgd_opt/` | Ocho modelos SGD `.pkl` en las variantes balanceada y sin balancear |
+| `models/svm/` | Ocho pipelines SVM `.joblib` por representación y balanceo |
+| `models/linear_svc/` | Destino del flujo experimental LinearSVC; sin modelos detectados en el inventario actual |
+| `classification_reports/` | Reportes y gráficos de evaluación por familia |
+| `optimization_results/` | Optuna, checkpoints, cachés de entrenamiento y ejecución programada |
+| `logs/` | Log de Mallow y el motor; local, rotativo e ignorado por Git |
+| `modelos_entrenados.rar` | Paquete local de modelos y vectorizadores; no se versiona con Git |
 
-Las rutas parten de la raíz del proyecto, detectada desde el módulo, `TALLER_PROJECT_ROOT` o el directorio actual del repositorio. `config.py` centraliza las ubicaciones por tipo de salida y entrenador, evitando carpetas específicas en la raíz. También centraliza la derivación de nombres limitados en `ruta_limitada(path, limit)`. Cada ruta base (matriz y vocabulario) recibe el sufijo `_limit_N`, por lo que la convención queda alineada sin añadir variables de configuración para cada límite posible.
-
-## Limpieza lingüística
-
-`utils.extractor_reviews` toma la columna `reviews`, aplica minúsculas y tokenización NLTK, elimina stopwords inglesas excepto negaciones declaradas en `negaciones.json`, y descarta tokens no alfabéticos. Los recursos `punkt_tab` y `stopwords` se descargan si faltan cuando el vectorizador invoca `verificar_recursos_nltk`.
-
-## Etiquetas y evaluación
-
-SGD mapea 0 y 1 a `negative`, 2 a `neutral`, 3 y 4 a `positive`. Divide 80/20 con estratificación y semilla 102. Usa validación cruzada estratificada de cinco particiones para las curvas de aprendizaje y F1 macro como métrica. El código ejecuta modelos base y una segunda evaluación con parámetros fijados manualmente por embedding. El escenario que pasa por `modelo_con_scaler` añade escalado, pero no configura `class_weight="balanced"`. GridSearch no corre en el flujo activo.
+En la revisión actual hay 18 archivos de pesos RNA (incluye dos variantes BERT experimentales), 8 escaladores RNA, 8 modelos SVM y 8 modelos SGD. El motor descubre las variantes de RNA asociadas a BoW, TF-IDF y FastText; BERT no está entre sus representaciones de inferencia. Hay vectorizadores BoW/FastText y caches de inferencia BoW/TF-IDF. La disponibilidad puede cambiar al regenerar o mover artefactos locales.

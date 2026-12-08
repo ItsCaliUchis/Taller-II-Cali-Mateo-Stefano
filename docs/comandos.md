@@ -1,34 +1,64 @@
-# Comandos de línea de comandos
+# Comandos disponibles
 
-Todos se ejecutan con `poetry run`. El catálogo canónico está en `src/commands.info.json`; `list_tools.py` sincroniza scripts activos y obsoletos hacia `pyproject.toml` y paquetes hacia la configuración Poetry.
+El catálogo de referencia es `src/commands.info.json`. `poetry run list` muestra los comandos activos; `poetry run list --all` incluye retirados. La columna «CLI» es el nombre que se invoca con Poetry. Los comandos que declaran ayuda aceptan `--help`; `list` permite consultar el catálogo completo.
 
-| Comando | Entrada | Opciones y efecto |
+## Datos, preparación y representaciones
+
+| CLI | Función | Uso principal |
 |---|---|---|
-| `extractor` | `extract.extractor:main` | `--size N`: hasta N×1000 filas (el último bloque se recorta); `--overwrite`/`--no-confirm`: omite confirmación si ya existe el CSV. |
-| `explore` | `clean.exploratorio:main` | Sin opciones; analiza `dataset_raw.csv`. |
-| `clean` | `clean.cleanup:main` | Sin opciones; lee raw y escribe dataset limpio. |
-| `bow` | `preprocessing.bow_embedding:main` | `--limit N`; genera BoW NPZ y vocabulario CSV. |
-| `idfMonogram` | `preprocessing.idf_ngram:monograma` | `--limit N`; TF-IDF unigramas. |
-| `idfBigram` | `preprocessing.idf_ngram:bigrama` | `--limit N`; TF-IDF bigramas. |
-| `fasttext` | `preprocessing.fasttext:main` | `--limit N`; vectores FastText promediados por reseña. |
-| `bert` | `preprocessing.bert:main` | `--limit N`; vector CLS de `bert-base-uncased`. |
-| `elmo` | `preprocessing.elmo:main` | `--limit N`; vector promedio ELMo; pregunta antes de descargar pesos si no existen. |
-| `sgd` | `training.sgd:main` | Sin opciones; evalúa modelos base y con parámetros fijados manualmente, genera reportes CSV y abre gráficos interactivos. Requiere dataset limpio y los cuatro embeddings completos; genera automáticamente los faltantes. |
-| `rna` | `training.rna:main` | MLP sobre BOW, TF-IDF monograma/bigrama y FastText; `--embedding all` ejecuta los cuatro por defecto. Evalúa con/sin escalado y optimiza hiperparámetros con Optuna pruning. Las matrices dispersas sobre 100.000 columnas se reducen con chi2 usando solo train (`--max-features`). Admite `--device auto|cuda|cpu`, `--optimization-trials`, `--batch-size`, `--overwrite` y `--restart`. |
-| `schedule` | `schedule:main` | `start`/`run` ejecutan `optimization_results/plan.json`; admiten `--plan RUTA`, `--overwrite`, `--workers N`, `--sgd-jobs N`, `--full-evaluation` y `--skip-contextual`. `plan`, `status`, `stop` y `gui` administran la cola y la ejecución. |
-| `drive` | `drive_downloader.cli:main` | `list`, `--download`, `--overwrite`, `gui` y `manifest`; compara por SHA-256, actualiza SHA locales y genera `ListadoRemoto.json` desde `ListadoDescarga.json`. |
-| `list` | `list_tools:main` | `--all`, `--add`, `--modify NAME`, `--remove NAME`, `--sync`; `--include` solo con add/modify. |
+| `extractor` | Extrae reseñas de la API y guarda `data/dataset_raw.csv`. | `--size N` limita a N miles de filas; `--overwrite` o `--no-confirm` omite la confirmación de reemplazo. |
+| `explore` | Analiza el dataset raw: columnas, nulos e información de etiquetas. | Sin opciones. |
+| `clean` | Normaliza las reseñas y escribe `data/dataset_clean.csv`. | Sin opciones. |
+| `bow` | BoW disperso y vocabulario CSV. | `--limit N` procesa una muestra. |
+| `idfMonogram` | TF-IDF de unigramas y vocabulario. | `--limit N`. |
+| `idfBigram` | TF-IDF de bigramas y vocabulario. | `--limit N`. |
+| `fasttext` | FastText agregado por reseña y vocabulario. | `--limit N`. |
+| `bert` | Representación contextual BERT. | `--limit N`; requiere pesos disponibles localmente o descargables. |
+| `elmo` | Representación contextual ELMo. | `--limit N`; requiere sus pesos. |
 
-La validación de `--limit` exige entero positivo. Omitirlo procesa todas las filas y escribe el nombre estándar. En modo limitado, los nombres son por ejemplo `idf_bigram_limit_500.npz` y `idf_bigram_limit_500_vocab.csv`.
+Los comandos compatibles escriben `_limit_N` en las salidas parciales. Las matrices limitadas no deben mezclarse con etiquetas o modelos entrenados sobre el corpus completo.
 
-## Consideraciones
+## Entrenamiento y modelos
 
-- El limitador de extracción se expresa en miles, distinto del `--limit` de los vectorizadores que expresa filas.
-- Los embeddings limitados quedan separados de los completos. `sgd` actualmente no selecciona automáticamente matrices `*_limit_N`; espera que las matrices tengan la misma cantidad de filas que las etiquetas.
-- `bert` requiere acceso a los archivos del modelo de Hugging Face si aún no están en caché. BERT procesa secuencias con los valores predeterminados del tokenizador y puede fallar con reseñas que excedan el máximo admitido.
-- FastText descarga el modelo `fasttext-wiki-news-subwords-300` mediante Gensim si no está cacheado. ELMo descarga pesos mediante HTTP tras confirmación.
-- `list --add` y `list --modify` son flujos interactivos. El catálogo guarda descripción, estado, entrypoint, include, compatibilidad con ayuda y metadata opcional de schedule: salidas, dependencias, grupo, argumentos por defecto y argumento de overwrite.
+| CLI | Función | Opciones relevantes |
+|---|---|---|
+| `sgd` | Evalúa clasificadores SGD sobre BoW, TF-IDF y FastText; genera reportes y curvas. | `--jobs N`, `--full-evaluation`, `--no-plots`. |
+| `rna` | Entrena MLP para BoW, TF-IDF mono/bigrama y FastText, con/sin escalado y baseline/Optuna. | `--embedding`, `--scale`/`--no-scale`, `--device auto|cuda|cpu`, `--epochs`, `--batch-size`, `--max-features`, `--optimization-trials`, `--overwrite`, `--restart`, `--amp`/`--no-amp`. |
+| `svm` | Optimiza y evalúa modelos SVM basados en LinearSVC para BoW, TF-IDF y FastText; serializa pipelines y evaluación. | `--jobs N`. |
 
-`rna` utiliza las mismas etiquetas de sentimiento que SGD (0–1 negativa, 2 neutral, 3–4 positiva). Si `dataset_clean.csv` no tiene una columna de etiqueta de tres clases, crea un mapa cacheado en `optimization_results/training_cache/` sin modificar el CSV fuente. Los reportes quedan organizados en `classification_reports/rna/<representacion>/`. Los checkpoints por corrida se guardan en `optimization_results/rna_checkpoints/`; `--overwrite` regenera resultados y reanuda un checkpoint compatible, mientras que `--restart` fuerza entrenamiento desde cero. Si se usa `--limit`, las matrices y etiquetas deben compartir la misma selección y orden de filas.
+Los artefactos finales se escriben en `models/rna/`, `models/sgd_opt/` y `models/svm/`. El módulo `training.linear_svc` y el recuperador `training.recover_rna_scalers` existen, pero no son comandos activos del catálogo actual; se invocan como módulos Python y sus opciones se consultan con `--help`.
 
-Para uso desatendido, inicia con `poetry run schedule start`. El plan se guarda localmente en `optimization_results/plan.json`; la GUI permite editar selección, orden y argumentos. `--workers N` solo paraleliza comandos consecutivos con el mismo grupo. Cada ejecución nueva limpia logs y estado del scheduler, sin borrar artefactos de datos. Consulta [Optimización](optimizacion.md).
+## Aplicación y motor de inferencia
+
+| CLI | Función | Uso |
+|---|---|---|
+| `app` | Inicia Mallow y el motor integrados en el mismo proceso. | `poetry run app`; `poetry run app --public` intenta crear un enlace temporal de Gradio. |
+| `frontend` | Alias del mismo frontend Mallow. | Admite `--public`. |
+| `EngineInference` | Abre el selector interactivo de modelos en la terminal e infiere reseñas. | `poetry run EngineInference`; descubre modelos compatibles en `models/`. |
+
+Mallow incluye inferencia individual, CSV por lotes, estado actual de motores, historial y feedback de la sesión. El modelo se carga en el primer uso; las inferencias corren en un worker de fondo compartido y quedan serializadas. La opción `--public` depende de la conectividad con el servicio de túneles de Gradio.
+
+## Orquestación, inventario y sincronización
+
+| CLI | Función | Uso |
+|---|---|---|
+| `schedule` | Programa y supervisa una secuencia del pipeline guardada en `optimization_results/plan.json`. | `plan`, `start`, `run`, `status`, `stop`, `gui`; opciones como `--workers`, `--overwrite`, `--skip-contextual` y `--full-evaluation`. |
+| `drive` | Compara y descarga artefactos desde la carpeta compartida; prepara inventarios. | `list`, `--download`, `--overwrite`, `gui`, `manifest`, `bundle-rna`. El bundle RNA se crea localmente, no se sube automáticamente. |
+| `list` | Muestra y mantiene el catálogo de comandos y entrypoints de Poetry. | `--all`, `--add`, `--modify NAME`, `--remove NAME`, `--sync`; `--include` con alta o modificación. |
+
+`test` figura como retirado y no es una herramienta activa.
+
+## Rutas de salida
+
+`config.py` centraliza las rutas. Modelos finales y vectorizadores no están versionados con Git. Las carpetas son `models/rna/`, `models/sgd_opt/`, `models/svm/`, `models/linear_svc/` y `vectorizadores/`. Checkpoints, estudios, caches de entrenamiento y estado del scheduler quedan en `optimization_results/`. El archivo local `modelos_entrenados.rar` reúne modelos y `.pkl` de vectorización, pero hay que actualizarlo/trasladarlo por separado.
+
+## Ejemplos
+
+```powershell
+poetry run list
+poetry run rna --embedding bow --device auto --optimization-trials 10
+poetry run schedule start --workers 2
+poetry run app
+poetry run app --public
+poetry run EngineInference
+```

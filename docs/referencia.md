@@ -1,44 +1,86 @@
-# API pública del proyecto
+# Referencia de funciones y rutas compartidas
 
-Esta página recoge los valores y funciones usados desde otros módulos como interfaz compartida. Los helpers que solo sirven a una función del mismo módulo se omiten. Los puntos de entrada `main()` y sus opciones están descritos en [Comandos CLI](comandos.md); las funciones específicas de cada etapa se explican en [Arquitectura](arquitectura.md).
+Esta referencia resume los puntos que conectan varios módulos. El catálogo de CLI está en `src/commands.info.json`; las rutas compartidas están en `src/config.py`. Los helpers internos no son necesariamente contratos estables fuera del repositorio.
 
-## Rutas y configuración — `src/config.py`
+## Configuración y rutas (`src/config.py`)
 
-| Nombre | Uso |
+`PROJECT_ROOT` se resuelve desde la ubicación del módulo y, como alternativas, `TALLER_PROJECT_ROOT` o el directorio actual del repositorio. Al importar la configuración se crean las carpetas base de datos, reportes, resultados de optimización, modelos y vectorizadores.
+
+| Constante / grupo | Contenido |
 |---|---|
-| `PROJECT_ROOT`, `DATA`, `CLASSIFICATION_REPORTS`, `SGD_REPORTS`, `RNA_REPORTS`, `LINEAR_SVC_REPORTS`, `SVM_REPORTS`, `OPTIMIZATION_RESULTS`, `MODELS` | Rutas base y carpetas de reportes agrupadas por entrenador. Checkpoints viven bajo `optimization_results/`; modelos serializados bajo `models/`. `config.rna_report_dir(embedding)` crea y devuelve la carpeta de reportes RNA correspondiente a BOW, TF-IDF mono/bigrama o FastText. |
-| Rutas de archivos (`dataset_raw`, `dataset_clean`, `bow_vect`, `bow_vocab`, `idf_bigram`, `idf_monogram`, `fasttext_embeddings`, `fasttext_vocab`, `bert_vect`, `vocabulario_bert`, `elmo_vect`, `vocabulario_elmo`, `negaciones_path`) | Ubicaciones canónicas de entradas y salidas completas. Las ejecuciones limitadas derivan rutas con `ruta_limitada`; no requieren variables separadas. |
-| `ruta_limitada(output_path, limit)` | Retorna la ruta base si `limit` es `None`; con límite positivo, agrega `_limit_N` al nombre antes de la extensión. Rechaza límites no positivos. Es la política compartida de nombres de salida del preprocesamiento. |
-| `cargar_negaciones()` | Lee la lista de negaciones; retorna `[]` si el archivo no existe o está vacío. |
-| `cargar_resultados_sgd()` | Lee el JSON de optimización configurado; retorna `{}` si falta o está vacío. Está disponible, pero el flujo SGD actual no la usa. |
+| `DATA`, `dataset_raw`, `dataset_clean` | Entrada raw y dataset limpio bajo `data/`. |
+| `bow_vect`, `bow_vocab`, `idf_monogram`, `idf_bigram`, `fasttext_embeddings`, `bert_vect`, `elmo_vect` | Matrices y vocabularios del preprocesamiento. |
+| `bow_vectorizer`, `tfidf_monogram_vectorizer`, `tfidf_bigram_vectorizer`, `fasttext_vectorizer` | Serializados de inferencia en `vectorizadores/`. |
+| `MODELS`, `RNA_MODELS`, `SVM_MODELS`, `LINEAR_SVC_MODELS`, `models_sgd`, `sgd_balanced`, `sgd_nbalanced` | Destinos de modelos finales agrupados por familia/variante. |
+| `CLASSIFICATION_REPORTS`, `SGD_REPORTS`, `RNA_REPORTS`, `SVM_REPORTS`, `LINEAR_SVC_REPORTS` | Reportes y gráficos de evaluación. |
+| `OPTIMIZATION_RESULTS`, `RNA_RESULTS`, `RNA_CHECKPOINTS`, `SVM_CHECKPOINTS`, `SGD_CHECKPOINTS`, `TRAINING_CACHE` | Estudios, estado, checkpoints reanudables y cachés temporales de entrenamiento. |
+| `VECTORIZADORES` | Vectorizadores persistidos y caches reutilizables del motor. |
+| `PIPELINE_PLAN`, `PIPELINE_STATE`, `PIPELINE_LOGS` | Plan, estado y logs del scheduler. |
+| `DRIVE_REMOTE_MANIFEST`, `DRIVE_DOWNLOAD_MANIFEST`, `RNA_DRIVE_BUNDLE` | Manifiestos y paquete RNA para Drive. |
 
-## Funciones compartidas — `src/utils.py`
+Los artefactos grandes son locales e ignorados por Git. El RAR raíz es un paquete que se actualiza de forma independiente; entrenar no lo regenera.
 
-| Función | Consumidores | Comportamiento |
-|---|---|---|
-| `ejecutar_etapa(nombre, funcion, *args, **kwargs)` | Preprocesamiento y entrenamiento | Ejecuta una operación mostrando tiempo y RAM; retorna el valor de la operación y vuelve a lanzar sus excepciones. |
-| `ejecutar_grid_search(...)` | SGD, LinearSVC y SVM | Construye y ejecuta una búsqueda CV macro-F1; permite inyectar un callback para mostrar progreso y actividad durante ajustes largos. |
-| `extractor_reviews(df)` | Vectorizadores | Limpia y tokeniza la columna `reviews`, elimina stopwords inglesas salvo las negaciones configuradas y retorna una lista de textos. |
-| `obtener_limit()` | Comandos de vectorización | Lee `--limit` de la CLI; permite ausencia o entero positivo. |
-| `obtener_ruta_salida(path, limit)` | TF-IDF | Fachada de compatibilidad que delega el nombre limitado a `config.ruta_limitada`. |
-| `obtener_ruta_vocabulario(matrix_path)` | TF-IDF | Deriva el nombre del CSV de vocabulario a partir de la ruta de la matriz. |
-| `guardar_vocabulario(vocabulary, output_path)` | Vectorizadores | Escribe CSV con columnas `index` y `term`. |
-| `verificar_recursos_nltk()` | Vectorizadores | Comprueba y descarga si faltan los recursos `punkt_tab` y `stopwords`. |
-| `verificar_embeddings()` | Entrenamiento | Carga BoW, TF-IDF y FastText completos; ejecuta los comandos generadores si faltan. No carga embeddings limitados, BERT ni ELMo. |
-| `entrenar(X_modelo, y, clf, cv)` | Evaluación SGD | Clona, divide, ajusta y evalúa un clasificador; retorna matriz de confusión, curva de aprendizaje y reporte. |
-| `modelo_sin_scaler(...)`, `modelo_con_scaler(...)` | `training.sgd` | Evalúan clasificadores sobre varias matrices y agrupan reportes, matrices de confusión y curvas. El estimador recibido determina si se escala o balancea. |
-| `optimizar_sin_scaler(...)`, `optimizar_con_scaler(...)` | Optimización SGD | Ejecutan `GridSearchCV` por representación. Están implementadas, pero desconectadas del flujo activo del comando `sgd`. |
+Funciones de ruta/configuración:
 
-## Visualización — `src/training/graphics.py`
+- `ruta_limitada(path, limit)`: valida un límite positivo y añade `_limit_N` antes de la extensión; con `None`, conserva el destino original.
+- `rna_report_dir(embedding)`: crea el subdirectorio de reportes RNA para BOW, TF-IDF monograma/bigrama o FastText.
+- `cargar_negaciones()` y `cargar_resultados_sgd()`: leen JSON local; retornan una estructura vacía si el archivo falta o está vacío.
 
-Funciones consumidas por SGD:
+## Utilidades compartidas (`src/utils.py`)
 
-- `graficar_matrices_confusion(...)` muestra una grilla de matrices para comparar representaciones.
-- `graficar_curvas_aprendizaje(...)` muestra curvas de aprendizaje para comparar modelos.
-- `graficar_matriz_confusion(...)` y `graficar_curva_aprendizaje(...)` permiten dibujar una visualización individual y también son utilizadas internamente por las funciones de grilla.
+| Función | Uso |
+|---|---|
+| `ejecutar_etapa(nombre, funcion, ...)` | Mide tiempo y RAM, informa progreso periódico y vuelve a lanzar errores de la etapa. |
+| `extractor_reviews(df)` | Normaliza/tokeniza `reviews`, filtra stopwords inglesas salvo negaciones y retorna textos. |
+| `obtener_limit()`, `agregar_argumento_limit(...)` | Convención compartida para `--limit`. |
+| `verificar_recursos_nltk()` | Comprueba y descarga `punkt_tab`/`stopwords` cuando falta el recurso. |
+| `verificar_embeddings()` | Prepara las matrices completas que necesita el flujo SGD; no selecciona automáticamente matrices limitadas. |
+| `entrenar(...)`, `modelo_sin_scaler(...)`, `modelo_con_scaler(...)` | Entrenamiento/evaluación clásica y agrupación de reportes, matrices y curvas. |
+| `optimizar_sin_scaler(...)`, `optimizar_con_scaler(...)` | Helpers de búsqueda GridSearch disponibles para los flujos que los usan; no forman parte del SGD activo. |
 
-## Estados y compatibilidad
+El módulo `training.data` proporciona `load_sentiment_labels()` y `CLASS_NAMES` para convertir etiquetas originales 0–4 en `negative`, `neutral`, `positive`.
 
-- `config.ruta_limitada` se usa para las salidas de todos los vectorizadores. Los nombres base existentes se conservan; matriz y vocabulario reciben el mismo `_limit_N`.
-- `utils.obtener_ruta_salida` se conserva porque los comandos TF-IDF la usan; su lógica reside en `config` para evitar duplicar la convención.
-- La API documentada describe el uso entre módulos actual. No implica que todos los helpers sean contratos estables para consumidores externos al repositorio.
+## Entrenamiento, archivos y memoria
+
+- `training.rna.SentimentMLP` define el MLP compartido por entrenamiento e inferencia.
+- RNA conserva matrices dispersas y prepara minibatches; el lote predeterminado es 2048. Para matrices amplias, `SelectKBest(chi2)` se ajusta con train y cachea columnas seleccionadas en `TRAINING_CACHE`.
+- RNA guarda el modelo final `.pt`, metadatos JSON y, si corresponde, el scaler `.joblib` en `RNA_MODELS`. Optuna y checkpoints conservan rutas separadas.
+- `training.svm` serializa pipelines completos en `SVM_MODELS`, con metadatos y artefactos de evaluación por representación y balanceo.
+- `training.sgd` escribe modelos bajo `models/sgd_opt/` y reportes/checkpoints en sus rutas dedicadas.
+- `training.linear_svc` guarda sus modelos en `LINEAR_SVC_MODELS`, aunque este módulo no es un entrypoint activo del catálogo CLI vigente.
+
+## Inferencia (`src/motor/motor_de_inferencia.py`)
+
+| Función / estado | Comportamiento |
+|---|---|
+| `available_models()` | Escanea modelos `.joblib`/`.pkl` y metadatos RNA en las carpetas canónicas; informa dependencias faltantes. |
+| `infer(review, model_id)` | Carga/reutiliza el modelo, prepara características, predice sentimiento y probabilidades. Acepta la misma selección usada por Mallow. |
+| `loaded_model_ids()` | Devuelve IDs de modelos cargados en memoria. |
+| `render_models_status()` | Renderiza disponible, cargado, incompleto o fallo de carga para el panel Motores. |
+| `_MODEL_CACHE` | Mantiene estimadores RNA/sklearn hasta que termina el proceso; no tiene expulsión automática. |
+| `_VECTORIZER_CACHE` | Cachea vectorizadores en memoria por representación y número esperado de características. |
+| `_vectorizer(...)` | Reutiliza cache local serializada si es compatible; si es necesario reconstruye desde vectorizador o vocabulario y dataset limpio. No reconstruye FastText sin `ft_vect.pkl`. |
+| `submit_background_task(...)`, `background_job_status(...)`, `forget_background_job(...)` | Encola tareas, informa estado/tiempo/etapa, recoge resultado o error y elimina el registro de trabajo terminado. |
+| `motor(vectorizador, entrada, modelo)` | Adaptador simple de compatibilidad para transformar y clasificar una entrada. |
+
+Un `ThreadPoolExecutor(max_workers=1)` compartido ejecuta carga, inferencia individual y lotes fuera del callback de interfaz. La cola es serial: una tarea puede esperar mientras termina la anterior. Un contexto de hilo asocia los eventos de log con el ID de trabajo. El logger `mallow.inference` escribe `logs/mallow.log`, 5 MB por archivo y tres respaldos rotativos; registra inicio/fin/error por etapa y heartbeat cada 15 segundos mientras una etapa sigue activa.
+
+## Mallow (`src/frontend/` y `src/frontend/mellow/`)
+
+- `frontend.app.main()` resuelve `--public`, descubre motores, construye la aplicación Gradio y la lanza en `127.0.0.1:7860`; con `--public` solicita `0.0.0.0` y un enlace compartido de Gradio.
+- `mellow.ui.layout` arma navegación y páginas de inicio, inferencia individual, lotes CSV, estado de motores, feedback e historial.
+- `mellow.core.inference` inicia una tarea de inferencia y consulta el estado del worker. El historial y feedback se guardan en `gr.State` de la sesión, no en una base de datos persistente.
+- `mellow.core.batch` lee el CSV, procesa reseñas secuencialmente mediante `infer`, y escribe el resultado en un CSV temporal descargable.
+- `mellow.ui.pages.workers` muestra el estado actualizado de los modelos.
+
+Gradio mantiene una cola de eventos con límite de concurrencia 16; eso no aumenta el pool del motor, que permanece en un worker. Las cachés y modelos cargados ocupan RAM mientras viva la app.
+
+## Catálogo y ejecución programada
+
+`list_tools.load_catalog()` lee `JSON_COMMANDS`; `sync_project()` refleja los entrypoints activos y paquetes en `pyproject.toml`. Alta, modificación y baja se hacen con `list --add`, `list --modify NAME` y `list --remove NAME`; `--sync` reconcilia la configuración.
+
+`src/schedule.py` lee el catálogo y `PIPELINE_PLAN`, valida dependencias/salidas, ejecuta cada comando como proceso Poetry y registra estado/logs. `--workers` solo paraleliza comandos contiguos con igual grupo. Este pool no comparte memoria con el worker de Mallow.
+
+## Disponibilidad local revisada
+
+El inventario actual contiene 18 pesos RNA (incluye dos archivos BERT experimentales), 8 escaladores RNA, 8 pipelines SVM y 8 modelos SGD. Hay vectorizador BoW y `ft_vect.pkl`, además de caches serializadas para BoW y TF-IDF. `models/linear_svc/` no contiene modelos en el inventario revisado. El motor admite RNA BoW/TF-IDF/FastText y clasificadores sklearn compatibles; BERT no aparece como representación de inferencia. Los conteos describen el estado revisado, no garantizan que esos archivos estén en otra copia del repositorio.
