@@ -22,7 +22,8 @@ dependencies = [
     "tf-keras (==2.21.0)",
     "transformers (>=5.20.1,<6.0.0)",
     "optuna (>=4.0.0,<5.0.0)",
-    "gradio (>=5.49,<7.0.0)"
+    "gradio (>=5.49,<7.0.0)",
+    "torch (==2.15.0+cpu) ; extra != 'cuda'",
 ]
 
 [project.scripts]
@@ -41,6 +42,7 @@ rna = "training.rna:main"
 schedule = "schedule:main"
 drive = "drive_downloader.cli:main"
 frontend = "frontend.app:main"
+app = "frontend.app:main"
 svm = "training.svm:main"
 EngineInference = "motor.motor_de_inferencia:main"
 
@@ -61,12 +63,14 @@ packages = [
 
 [tool.poetry.dependencies]
 torch = [
-    { version = "==2.15.0+cpu", source = "pytorch-cpu", markers = "extra != 'cuda'" },
-    { version = "==2.15.0+cu132", source = "pytorch-cuda", markers = "extra == 'cuda'" },
+    { markers = "extra != 'cuda'", source = "pytorch-cpu" },
+    { markers = "extra == 'cuda'", source = "pytorch-cuda" },
 ]
 
 [project.optional-dependencies]
-cuda = []
+cuda = [
+    "torch (==2.15.0+cu132)",
+]
 
 [dependency-groups]
 dev = [

@@ -16,12 +16,13 @@ def build_inference_page(content):
                     )
                     engine = gr.Dropdown(
                         choices=content["engines"],
-                        value=content["engines"][0],
+                        value=(content["engines"][0][1] if isinstance(content["engines"][0], tuple) else content["engines"][0]),
                         label=content["inference"]["engine_label"],
                         elem_id="engine-select",
                     )
                     run = gr.Button(content["inference"]["run_button"], variant="primary")
                     status = gr.Markdown()
+                    timer = gr.Timer(value=1, active=False)
                 gr.HTML(content["html"]["feedback_prompt"])
                 with gr.Row():
                     yes = gr.Button(content["feedback"]["yes_button"], variant="secondary", interactive=False)
@@ -33,4 +34,5 @@ def build_inference_page(content):
         "text": review, "engine": engine, "run": run, "status": status,
         "feedback_yes": yes, "feedback_no": no,
         "feedback_status": feedback_status, "result": result,
+        "timer": timer,
     }

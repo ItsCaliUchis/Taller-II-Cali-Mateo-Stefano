@@ -16,11 +16,12 @@ def build_batch_page(content):
                     )
                     engine = gr.Dropdown(
                         choices=content["engines"],
-                        value=content["engines"][0],
+                        value=(content["engines"][0][1] if isinstance(content["engines"][0], tuple) else content["engines"][0]),
                         label=content["batch"]["engine_label"],
                         elem_id="batch-engine-select",
                     )
                     run = gr.Button(content["batch"]["run_button"], variant="primary")
+                    timer = gr.Timer(value=1, active=False)
             with gr.Column(scale=3):
                 summary = gr.HTML(content["html"]["batch_placeholder"])
                 preview = gr.Markdown()
@@ -28,4 +29,5 @@ def build_batch_page(content):
     return page, {
         "file": file, "engine": engine, "run": run,
         "summary": summary, "preview": preview, "download": download,
+        "job_id": gr.State(None), "timer": timer,
     }

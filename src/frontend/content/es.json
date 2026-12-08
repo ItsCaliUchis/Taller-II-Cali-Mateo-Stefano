@@ -32,8 +32,8 @@
         "label": "Modalidades de análisis"
       },
       {
-        "value": "Demo",
-        "label": "Estado del entorno"
+        "value": "Local",
+        "label": "Modo de ejecución"
       }
     ],
     "single_button": "Analizar una reseña →",
@@ -46,18 +46,20 @@
     "run_button": "Analizar sentimiento ✧",
     "empty_result": "Tu resultado va a aparecer acá ✿",
     "empty_status": "Primero escribí una reseña para analizar.",
-    "demo_status": "Resultado demo: **{label}** · Motor seleccionado: `{engine}`"
+    "status": "Resultado: **{label}** · Motor seleccionado: `{engine}`",
+    "background_started": "La inferencia está ejecutándose en segundo plano. Podés seguir usando Mallow.",
+    "background_status": "Estado: {stage} · Tiempo transcurrido: {seconds} s"
   },
   "result": {
     "estimated": "RESULTADO ESTIMADO",
-    "demo_tag": "MODO DEMO",
     "detected": "Sentimiento detectado",
     "distribution": "Distribución de probabilidades",
-    "demo_note": "Este resultado es ilustrativo. Todavía no hay un motor de inferencia conectado."
+    "tag": "MODELO ENTRENADO",
+    "note": "Predicción generada por el modelo entrenado seleccionado."
   },
   "feedback": {
-    "yes_button": "♡ Sí, fue correcta",
-    "no_button": "No, se equivocó",
+    "yes_button": "✓ Verdadero",
+    "no_button": "✗ Falso",
     "no_inference": "No hay una inferencia reciente para evaluar.",
     "already_submitted": "Ya registraste feedback para esta inferencia.",
     "saved_correct": "¡Gracias! Tu feedback quedó guardado en esta sesión.",
@@ -75,16 +77,17 @@
     "missing_headers": "El CSV no tiene encabezados.",
     "no_reviews": "No encontré reseñas con contenido en la columna '{column}'.",
     "error": "<div class='error-box'>No pude procesar el archivo: {error}</div>",
-    "summary": "<div class='batch-summary'><div><strong>{total}</strong><span>reseñas procesadas</span></div><div><strong>{positive}</strong><span>positivas</span></div><div><strong>{neutral}</strong><span>neutrales</span></div><div><strong>{negative}</strong><span>negativas</span></div></div><p class='muted'>Columna utilizada: <code>{column}</code> · Motor: <code>{engine}</code> · Modo demo</p>",
+    "summary": "<div class='batch-summary'><div><strong>{total}</strong><span>reseñas procesadas</span></div><div><strong>{positive}</strong><span>positivas</span></div><div><strong>{neutral}</strong><span>neutrales</span></div><div><strong>{negative}</strong><span>negativas</span></div></div><p class='muted'>Columna utilizada: <code>{column}</code> · Motor: <code>{engine}</code> </p>",
     "preview_review": "Reseña",
-    "preview_sentiment": "Sentimiento demo"
+    "preview_sentiment": "Sentimiento",
+    "background_started": "El CSV se está procesando en segundo plano. Podés seguir usando Mallow."
   },
   "history": {
     "empty": "<div class='empty-state'>Todavía no hay inferencias en esta sesión.<br><span>Cuando analices una reseña, va a aparecer acá.</span></div>",
     "clear_button": "Limpiar historial"
   },
   "html": {
-    "topbar": "<div id='topbar'><div class='brand'><div class='brand-mark'>✿</div><div><div class='brand-name'>mellow<span style='color:#c6b9bd'>.</span></div><div class='brand-sub'>SENTIMENT LAB</div></div></div><div class='top-status'><span class='status-dot'></span> Entorno de demostración</div></div>",
+    "topbar": "<div id='topbar'><div class='brand'><div class='brand-mark'>✿</div><div><div class='brand-name'>mellow<span style='color:#c6b9bd'>.</span></div><div class='brand-sub'>SENTIMENT LAB</div></div></div><div class='top-status'><span class='status-dot'></span> Inferencia local</div></div>",
     "nav_workspace": "<div class='nav-caption'>ESPACIO DE TRABAJO</div>",
     "nav_tracking": "<div class='nav-caption' style='margin-top:12px'>SEGUIMIENTO</div>",
     "sidebar_note": "<div class='sidebar-note'><b>Un pequeño laboratorio ✧</b>Explorá los resultados, compará motores y ayudanos a revisar las predicciones.</div>",
@@ -96,15 +99,15 @@
     "footer": "<div class='footer-note'>Hecho con cuidado · Mellow Sentiment Lab</div>",
     "inference_heading": "<div class='page-heading'><h1>Inferencia individual ♡</h1><p>Escribí o pegá una reseña para analizar su sentimiento.</p></div>",
     "inference_card_heading": "<div class='card-title'>Tu reseña</div>",
-    "english_notice": "<div class='english-notice'><span>ⓘ</span><div><strong>Solo inglés:</strong> los motores actuales funcionan únicamente con reseñas escritas en inglés. Los textos en otros idiomas pueden producir resultados incorrectos.</div></div>",
+    "english_notice": "<div class='english-notice'><span>ⓘ</span><div><strong>Solo inglés:</strong> los modelos fueron entrenados con reseñas en inglés. Los textos en otros idiomas pueden producir resultados incorrectos.</div></div>",
     "feedback_prompt": "<div class='soft-card'><div class='card-title'>¿La predicción fue correcta?</div><div class='card-sub'>Podés registrar una sola respuesta por inferencia. Una vez enviada, no se puede cambiar. El feedback no modifica los pesos del modelo.</div></div>",
     "result_placeholder": "<div class='empty-result'>Tu resultado va a aparecer acá ✿</div>",
     "batch_heading": "<div class='page-heading'><h1>Análisis por lotes ▤</h1><p>Procesá un conjunto de reseñas desde un archivo CSV.</p></div>",
-    "batch_card_heading": "<div class='card-title'>Cargar dataset</div><div class='card-sub'>El archivo debe tener encabezados. Se busca una columna text, review, review_text o content; si no existe, se usa la primera.</div>",
+    "batch_card_heading": "<div class='card-title'>Cargar dataset</div><div class='card-sub'>El archivo debe tener encabezados. Se busca una columna text, review, reviews, review_text o content; si no existe, se usa la primera.</div>",
     "batch_placeholder": "<div class='empty-result'>El resumen del procesamiento va a aparecer acá.</div>",
-    "workers_heading": "<div class='page-heading'><h1>Motores de inferencia ◈</h1><p>Vista de estado de los nodos disponibles. La conexión real se incorpora cuando definamos el protocolo del backend.</p></div>",
-    "workers_cards": "<div class='soft-card'><div class='worker-row'><div><div class='worker-name'>RNA · TF-IDF</div><div class='worker-meta'>Nodo de demostración · CPU/GPU por confirmar</div></div><span class='worker-pill off'>No conectado</span></div><hr style='border:0;border-top:1px solid #f0edf5;margin:18px 0'><div class='worker-row'><div><div class='worker-name'>RNA · BoW</div><div class='worker-meta'>Nodo de demostración · Sin heartbeat</div></div><span class='worker-pill off'>No conectado</span></div><hr style='border:0;border-top:1px solid #f0edf5;margin:18px 0'><div class='worker-row'><div><div class='worker-name'>SVM · TF-IDF</div><div class='worker-meta'>Nodo de demostración · Sin heartbeat</div></div><span class='worker-pill off'>No conectado</span></div><hr style='border:0;border-top:1px solid #f0edf5;margin:18px 0'><div class='worker-row'><div><div class='worker-name'>FastText · baseline</div><div class='worker-meta'>Nodo de demostración · Sin heartbeat</div></div><span class='worker-pill off'>No conectado</span></div></div>",
-    "workers_note": "<div class='soft-card'><div class='card-title'>Diseño desacoplado</div><div class='card-sub'>Esta pantalla no descubre ni administra procesos todavía. Es únicamente la representación visual del estado esperado.</div></div>",
+    "workers_heading": "<div class='page-heading'><h1>Motores de inferencia ◈</h1><p>Modelos entrenados detectados localmente en el monolito.</p></div>",
+    "workers_cards": "",
+    "workers_note": "<div class='soft-card'><div class='card-title'>Estado de los motores</div><div class='card-sub'>Un motor pasa a cargado cuando Mallow lo inicializa para una inferencia. Los errores de carga y los tiempos quedan registrados en logs/mallow.log.</div></div>",
     "feedback_heading": "<div class='page-heading'><h1>Feedback ♡</h1><p>Revisiones enviadas sobre las predicciones de esta sesión.</p></div>",
     "history_heading": "<div class='page-heading'><h1>Historial ◷</h1><p>Las últimas inferencias realizadas en esta sesión.</p></div>"
   }
