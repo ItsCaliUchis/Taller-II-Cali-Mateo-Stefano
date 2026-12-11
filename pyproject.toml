@@ -41,8 +41,8 @@ sgd = "training.sgd:main"
 rna = "training.rna:main"
 schedule = "schedule:main"
 drive = "drive_downloader.cli:main"
-app = "mallow_frontend.app:main"
-frontend = "mallow_frontend.app:main"
+frontend = "frontend.app:main"
+app = "frontend.app:main"
 svm = "training.svm:main"
 EngineInference = "motor.motor_de_inferencia:main"
 
@@ -52,7 +52,7 @@ packages = [
     {include = "config.py", from = "src"},
     {include = "drive_downloader", from = "src"},
     {include = "extract", from = "src"},
-    {include = "mallow_frontend", from = "src"},
+    {include = "frontend", from = "src"},
     {include = "list_tools.py", from = "src"},
     {include = "motor", from = "src"},
     {include = "preprocessing", from = "src"},
