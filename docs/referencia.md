@@ -65,9 +65,9 @@ El módulo `training.data` proporciona `load_sentiment_labels()` y `CLASS_NAMES`
 
 Un `ThreadPoolExecutor(max_workers=1)` compartido ejecuta carga, inferencia individual y lotes fuera del callback de interfaz. La cola es serial: una tarea puede esperar mientras termina la anterior. Un contexto de hilo asocia los eventos de log con el ID de trabajo. El logger `mallow.inference` escribe `logs/mallow.log`, 5 MB por archivo y tres respaldos rotativos; registra inicio/fin/error por etapa y heartbeat cada 15 segundos mientras una etapa sigue activa.
 
-## Mallow (`src/frontend/` y `src/frontend/mellow/`)
+## Mallow (`src/mellow_frontend/` y `src/mellow_frontend/mellow/`)
 
-- `frontend.app.main()` resuelve `--public`, descubre motores, construye la aplicación Gradio y la lanza en `127.0.0.1:7860`; con `--public` solicita `0.0.0.0` y un enlace compartido de Gradio.
+- `mellow_frontend.app.main()` resuelve `--public`, descubre motores, construye la aplicación Gradio y la lanza en `127.0.0.1:7860`; con `--public` solicita `0.0.0.0` y un enlace compartido de Gradio.
 - `mellow.ui.layout` arma navegación y páginas de inicio, inferencia individual, lotes CSV, estado de motores, feedback e historial.
 - `mellow.core.inference` inicia una tarea de inferencia y consulta el estado del worker. El historial y feedback se guardan en `gr.State` de la sesión, no en una base de datos persistente.
 - `mellow.core.batch` lee el CSV, procesa reseñas secuencialmente mediante `infer`, y escribe el resultado en un CSV temporal descargable.

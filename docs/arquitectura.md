@@ -70,7 +70,7 @@ Los vectorizadores reconstruidos se guardan en `vectorizadores/inference_<repres
 
 ## Mallow y ejecución en segundo plano
 
-`src/frontend/` construye la interfaz Gradio y `src/frontend/mellow/` organiza contenido, páginas y lógica de interacción. Incluye inicio, inferencia individual, análisis CSV, estado de motores, feedback e historial de sesión.
+`src/mellow_frontend/` construye la interfaz Gradio y `src/mellow_frontend/mellow/` organiza contenido, páginas y lógica de interacción. El nombre del paquete evita colisiones con el namespace `frontend` de dependencias de Gradio. Incluye inicio, inferencia individual, análisis CSV, estado de motores, feedback e historial de sesión.
 
 La interfaz y el motor están integrados en el mismo proceso. La carga de modelos, las inferencias individuales y los lotes se envían a un `ThreadPoolExecutor` compartido de un worker. Así la petición de Gradio puede continuar consultando el estado mientras se procesa el trabajo; las tareas se atienden de a una y las siguientes esperan en cola. La cola HTTP de Gradio admite hasta 16 eventos concurrentes, pero eso no significa que se ejecuten 16 inferencias a la vez.
 

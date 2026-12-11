@@ -5,14 +5,14 @@ import argparse
 import gradio as gr
 from motor.motor_de_inferencia import available_models, LOGGER
 
-from frontend.mellow.content import load_content
-from frontend.mellow.core.batch import poll_batch, start_batch
-from frontend.mellow.core.inference import poll_single, run_single
-from frontend.mellow.core.feedback import submit_feedback
-from frontend.mellow.core.history import render_feedback, render_history
-from frontend.mellow.ui.layout import build_layout
-from frontend.mellow.ui.pages import bind_pages
-from frontend.mellow.ui.styles import CSS
+from mellow_frontend.mellow.content import load_content
+from mellow_frontend.mellow.core.batch import poll_batch, start_batch
+from mellow_frontend.mellow.core.inference import poll_single, run_single
+from mellow_frontend.mellow.core.feedback import submit_feedback
+from mellow_frontend.mellow.core.history import render_feedback, render_history
+from mellow_frontend.mellow.ui.layout import build_layout
+from mellow_frontend.mellow.ui.pages import bind_pages
+from mellow_frontend.mellow.ui.styles import CSS
 
 
 CONTENT = load_content()

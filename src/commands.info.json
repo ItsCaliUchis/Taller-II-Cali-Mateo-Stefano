@@ -508,10 +508,10 @@
       "schedule": null
     },
     "frontend": {
-      "entrypoint": "frontend.app:main",
+      "entrypoint": "mellow_frontend.app:main",
       "description": "Inicia Mallow con inferencia local integrada",
       "status": "active",
-      "include": "frontend",
+      "include": "mellow_frontend",
       "supports_help": false,
       "schedule": null
     },
@@ -606,10 +606,10 @@
       "schedule": null
     },
     "app": {
-      "entrypoint": "frontend.app:main",
+      "entrypoint": "mellow_frontend.app:main",
       "description": "Inicia Mallow y el motor integrados en el monolito",
       "status": "active",
-      "include": "frontend",
+      "include": "mellow_frontend",
       "supports_help": false,
       "schedule": null
     }
