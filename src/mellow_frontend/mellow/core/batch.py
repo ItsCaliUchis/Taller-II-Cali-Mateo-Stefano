@@ -23,7 +23,7 @@ LOGGER = logging.getLogger('mallow.inference')
 
 def start_batch(file_path: str | None, engine: str, content: dict[str, Any]):
     if not file_path:
-        return content["batch"]["missing_file"], None, "", None, gr.update(active=False), gr.update(interactive=True)
+        return content["batch"]["missing_file"], None, [], None, gr.update(active=False), gr.update(interactive=True)
     job_id = submit_background_task(
         process_csv,
         file_path,
@@ -35,7 +35,7 @@ def start_batch(file_path: str | None, engine: str, content: dict[str, Any]):
     return (
         "<div class='batch-summary'>El CSV se está procesando en segundo plano. Podés seguir usando Mallow.</div>",
         None,
-        "",
+        [],
         job_id,
         gr.update(active=True),
         gr.update(interactive=False),
@@ -47,7 +47,7 @@ def poll_batch(job_id: str | None):
         return gr.skip(), gr.skip(), gr.skip(), None, gr.update(active=False), gr.update(interactive=True)
     job = background_job_status(job_id)
     if job is None:
-        return "No se encontró el trabajo por lotes.", None, "", None, gr.update(active=False), gr.update(interactive=True)
+        return "No se encontró el trabajo por lotes.", None, [], None, gr.update(active=False), gr.update(interactive=True)
     if job["state"] in {"queued", "running"}:
         summary = (
             "<div class='batch-summary'><strong>Procesando en segundo plano</strong>"
@@ -56,7 +56,7 @@ def poll_batch(job_id: str | None):
         )
         return summary, gr.skip(), gr.skip(), job_id, gr.update(active=True), gr.update(interactive=False)
     if job["state"] == "failed":
-        output = (f"<div class='error-box'>Falló el procesamiento: {escape(job['error'] or 'Error sin detalle')}</div>", None, "")
+        output = (f"<div class='error-box'>Falló el procesamiento: {escape(job['error'] or 'Error sin detalle')}</div>", None, [])
     else:
         output = job["result"]
     forget_background_job(job_id)
@@ -65,7 +65,7 @@ def poll_batch(job_id: str | None):
 
 def process_csv(file_path: str | None, engine: str, content: dict[str, Any]):
     if not file_path:
-        return content["batch"]["missing_file"], None, ""
+        return content["batch"]["missing_file"], None, []
 
     source = Path(file_path)
     started = time.perf_counter()
@@ -126,17 +126,13 @@ def process_csv(file_path: str | None, engine: str, content: dict[str, Any]):
             column=text_column,
             engine=engine_label,
         )
-        preview_lines = [
-            f"| {str(row.get(text_column, ''))[:72].replace('|', ' ')} | {row['sentiment']} |"
+        preview = [
+            [str(row.get(text_column, "")), row["sentiment"]]
             for row in output_rows[:8]
         ]
-        preview = (
-            f"| {content['batch']['preview_review']} | {content['batch']['preview_sentiment']} |\n"
-            "|---|---|\n" + "\n".join(preview_lines)
-        )
         LOGGER.info("batch_completed file=%s rows=%d seconds=%.3f", source.name, len(output_rows), time.perf_counter() - started)
         return summary, output.name, preview
 
     except Exception as error:
         LOGGER.exception("batch_failed file=%s seconds=%.3f error=%s", source.name, time.perf_counter() - started, error)
-        return content["batch"]["error"].format(error=escape(str(error))), None, ""
+        return content["batch"]["error"].format(error=escape(str(error))), None, []

@@ -13,6 +13,7 @@ def build_batch_page(content):
                         label=content["batch"]["file_label"],
                         file_types=[".csv"],
                         type="filepath",
+                        elem_classes="batch-file-control",
                     )
                     engine = gr.Dropdown(
                         choices=content["engines"],
@@ -24,8 +25,20 @@ def build_batch_page(content):
                     timer = gr.Timer(value=1, active=False)
             with gr.Column(scale=3):
                 summary = gr.HTML(content["html"]["batch_placeholder"])
-                preview = gr.Markdown()
-                download = gr.File(label=content["batch"]["download_label"])
+                preview = gr.Dataframe(
+                    headers=[content["batch"]["preview_review"], content["batch"]["preview_sentiment"]],
+                    datatype=["str", "str"],
+                    type="array",
+                    interactive=False,
+                    wrap=True,
+                    max_height=290,
+                    column_widths=["76%", "24%"],
+                    elem_id="batch-preview",
+                )
+                download = gr.File(
+                    label=content["batch"]["download_label"],
+                    elem_classes="batch-download-control",
+                )
     return page, {
         "file": file, "engine": engine, "run": run,
         "summary": summary, "preview": preview, "download": download,

@@ -28,7 +28,7 @@ def probability_panel(probabilities: dict[str, float], result: str, content: dic
         rows.append(
             f"""
             <div class="prob-row">
-              <div class="prob-meta"><span>{labels[key]}</span><b>{percentage:.1f}%</b></div>
+              <div class="prob-meta"><span class="{key}">{labels[key]}</span><b>{percentage:.1f}%</b></div>
               <div class="prob-track"><span class="prob-fill {key}" style="width:{percentage:.1f}%"></span></div>
             </div>
             """

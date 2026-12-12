@@ -77,7 +77,7 @@
     "missing_headers": "El CSV no tiene encabezados.",
     "no_reviews": "No encontré reseñas con contenido en la columna '{column}'.",
     "error": "<div class='error-box'>No pude procesar el archivo: {error}</div>",
-    "summary": "<div class='batch-summary'><div><strong>{total}</strong><span>reseñas procesadas</span></div><div><strong>{positive}</strong><span>positivas</span></div><div><strong>{neutral}</strong><span>neutrales</span></div><div><strong>{negative}</strong><span>negativas</span></div></div><p class='muted'>Columna utilizada: <code>{column}</code> · Motor: <code>{engine}</code> </p>",
+    "summary": "<div class='batch-summary'><div class='batch-stat total'><strong>{total}</strong><span>reseñas procesadas</span></div><div class='batch-stat positive'><strong>{positive}</strong><span>positivas</span></div><div class='batch-stat neutral'><strong>{neutral}</strong><span>neutrales</span></div><div class='batch-stat negative'><strong>{negative}</strong><span>negativas</span></div></div><p class='muted'>Columna utilizada: <code>{column}</code> · Motor: <code>{engine}</code> </p>",
     "preview_review": "Reseña",
     "preview_sentiment": "Sentimiento",
     "background_started": "El CSV se está procesando en segundo plano. Podés seguir usando Mallow."
