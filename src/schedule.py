@@ -659,14 +659,29 @@ def _gui():
 
     root = tk.Tk()
     root.title("Pipeline — estado de ejecución")
-    root.geometry("1080x820")
-    root.minsize(820, 620)
+    screen_width = root.winfo_screenwidth()
+    screen_height = root.winfo_screenheight()
+    window_width = max(480, min(1120, screen_width - 80))
+    window_height = max(500, min(860, screen_height - 100))
+    root.geometry(
+        f"{window_width}x{window_height}"
+        f"+{max(0, (screen_width - window_width) // 2)}"
+        f"+{max(0, (screen_height - window_height) // 2)}"
+    )
+    root.minsize(min(700, window_width), min(540, window_height))
 
     status_text = tk.StringVar(value="Consultando estado…")
     current_stage_text = tk.StringVar(value="Etapa activa: —")
     overwrite = tk.BooleanVar(value=False)
     full_evaluation = tk.BooleanVar(value=False)
     workers = tk.IntVar(value=1)
+
+    controls = ttk.Frame(root, padding=(12, 5))
+    controls.pack(side="bottom", fill="x")
+    options_row = ttk.Frame(controls)
+    options_row.pack(fill="x", pady=(0, 5))
+    actions_row = ttk.Frame(controls)
+    actions_row.pack(fill="x")
 
     try:
         saved_plan = _load_plan()
@@ -688,17 +703,26 @@ def _gui():
 
     plan_frame = ttk.LabelFrame(root, text="Plan de comandos — marca y arrastra para ordenar", padding=8)
     plan_frame.pack(fill="both", expand=False, padx=12, pady=4)
+    plan_table_frame = ttk.Frame(plan_frame)
+    plan_table_frame.pack(fill="both", expand=True)
     plan_table = ttk.Treeview(
-        plan_frame, columns=("enabled", "order", "name", "args"),
-        show="headings", height=9, selectmode="browse",
+        plan_table_frame, columns=("enabled", "order", "name", "args"),
+        show="headings", height=5, selectmode="browse",
     )
     for column, heading in (("enabled", "Usar"), ("order", "Orden"), ("name", "Comando"), ("args", "Argumentos (clic para editar)")):
         plan_table.heading(column, text=heading)
     plan_table.column("enabled", width=55, anchor="center", stretch=False)
     plan_table.column("order", width=55, anchor="center", stretch=False)
-    plan_table.column("name", width=180, stretch=False)
-    plan_table.column("args", width=620)
-    plan_table.pack(fill="both", expand=True)
+    plan_table.column("name", width=150, minwidth=110, stretch=False)
+    plan_table.column("args", width=420, minwidth=180, stretch=True)
+    plan_y_scroll = ttk.Scrollbar(plan_table_frame, orient="vertical", command=plan_table.yview)
+    plan_x_scroll = ttk.Scrollbar(plan_table_frame, orient="horizontal", command=plan_table.xview)
+    plan_table.configure(yscrollcommand=plan_y_scroll.set, xscrollcommand=plan_x_scroll.set)
+    plan_table.grid(row=0, column=0, sticky="nsew")
+    plan_y_scroll.grid(row=0, column=1, sticky="ns")
+    plan_x_scroll.grid(row=1, column=0, sticky="ew")
+    plan_table_frame.rowconfigure(0, weight=1)
+    plan_table_frame.columnconfigure(0, weight=1)
     ttk.Label(plan_frame, text="Las dependencias deben estar antes en la cola, o sus salidas deben existir y ser válidas.").pack(anchor="w", pady=(5, 0))
 
     def render_plan():
@@ -770,30 +794,33 @@ def _gui():
     def current_plan():
         return {"version": 1, "commands": [plan_items[name] for name in selected_order]}
 
-    table = ttk.Treeview(root, columns=("stage", "status", "started", "finished"), show="headings", height=7)
+    table_frame = ttk.Frame(root)
+    table_frame.pack(fill="both", expand=True, padx=12, pady=4)
+    table = ttk.Treeview(table_frame, columns=("stage", "status", "started", "finished"), show="headings", height=4)
     table.heading("stage", text="Comando")
     table.heading("status", text="Estado")
     table.heading("started", text="Inicio")
     table.heading("finished", text="Fin")
-    table.column("stage", width=180)
-    table.column("status", width=120, anchor="center")
-    table.column("started", width=180)
-    table.column("finished", width=180)
-    table.pack(fill="both", expand=True, padx=12, pady=4)
+    table.column("stage", width=160, minwidth=120, stretch=True)
+    table.column("status", width=110, minwidth=90, anchor="center", stretch=False)
+    table.column("started", width=150, minwidth=120, stretch=True)
+    table.column("finished", width=150, minwidth=120, stretch=True)
+    table_scroll = ttk.Scrollbar(table_frame, orient="vertical", command=table.yview)
+    table.configure(yscrollcommand=table_scroll.set)
+    table.pack(side="left", fill="both", expand=True)
+    table_scroll.pack(side="right", fill="y")
 
     log_frame = ttk.LabelFrame(root, text="Log de la etapa activa", padding=8)
     log_frame.pack(fill="both", expand=True, padx=12, pady=(4, 0))
-    log_view = scrolledtext.ScrolledText(log_frame, height=12, wrap="word", state="disabled")
+    log_view = scrolledtext.ScrolledText(log_frame, height=6, wrap="word", state="disabled")
     log_view.pack(fill="both", expand=True)
     active_log_path = None
     log_offset = 0
 
-    controls = ttk.Frame(root, padding=12)
-    controls.pack(fill="x")
-    ttk.Checkbutton(controls, text="Sobrescribir salidas", variable=overwrite).pack(side="left")
-    ttk.Checkbutton(controls, text="Evaluación SGD completa", variable=full_evaluation).pack(side="left", padx=(10, 0))
-    ttk.Label(controls, text="Workers por grupo:").pack(side="left", padx=(12, 4))
-    ttk.Spinbox(controls, from_=1, to=32, width=4, textvariable=workers).pack(side="left")
+    ttk.Checkbutton(options_row, text="Sobrescribir salidas", variable=overwrite).pack(side="left")
+    ttk.Checkbutton(options_row, text="Evaluación SGD completa", variable=full_evaluation).pack(side="left", padx=(10, 0))
+    ttk.Label(options_row, text="Workers por grupo:").pack(side="left", padx=(12, 4))
+    ttk.Spinbox(options_row, from_=1, to=32, width=4, textvariable=workers).pack(side="left")
 
     def save_plan():
         try:
@@ -804,7 +831,7 @@ def _gui():
         except (ValueError, OSError) as error:
             messagebox.showerror("No se pudo guardar el plan", str(error), parent=root)
 
-    ttk.Button(controls, text="Guardar plan", command=save_plan).pack(side="right", padx=(8, 0))
+    ttk.Button(actions_row, text="Guardar plan", command=save_plan).pack(side="right", padx=(8, 0))
 
     def start_pipeline():
         nonlocal active_log_path, log_offset
@@ -828,8 +855,8 @@ def _gui():
         except (OSError, RuntimeError, ValueError) as error:
             messagebox.showerror("No se pudo iniciar el schedule", str(error), parent=root)
 
-    ttk.Button(controls, text="Iniciar", command=start_pipeline).pack(side="right", padx=(8, 0))
-    ttk.Button(controls, text="Detener", command=_stop).pack(side="right")
+    ttk.Button(actions_row, text="Iniciar", command=start_pipeline).pack(side="right", padx=(8, 0))
+    ttk.Button(actions_row, text="Detener", command=_stop).pack(side="right")
 
     def refresh():
         nonlocal active_log_path, log_offset
